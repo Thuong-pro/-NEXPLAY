@@ -1,0 +1,292 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rune Step - NEXPLAY</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #10131c;
+            color: white;
+            font-family: Arial, sans-serif;
+            min-height: 100vh;
+        }
+
+        header {
+            height: 65px;
+            padding: 0 5%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #171c29;
+        }
+
+        header a {
+            color: white;
+            text-decoration: none;
+        }
+
+        .logo {
+            font-size: 23px;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .back-btn {
+            color: #b8c2d8;
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 35px auto;
+            padding: 0 20px;
+        }
+
+        .game-info {
+            margin-bottom: 18px;
+        }
+
+        .game-info h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+
+        .game-info p {
+            color: #9ba8bd;
+        }
+
+        .game-container {
+            width: 100%;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #unity-canvas {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            display: block;
+            background: #000;
+        }
+
+        #loading-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            background: #111827;
+            z-index: 2;
+        }
+
+        .loading-title {
+            font-size: 25px;
+            font-weight: bold;
+        }
+
+        .progress-bg {
+            width: min(350px, 75%);
+            height: 9px;
+            background: #374151;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        #progress-bar {
+            width: 0%;
+            height: 100%;
+            background: #7c5cff;
+            transition: width 0.2s;
+        }
+
+        #loading-text {
+            color: #aab5c8;
+            font-size: 14px;
+        }
+
+        #error-message {
+            display: none;
+            color: #ff7777;
+            max-width: 80%;
+            text-align: center;
+            line-height: 1.5;
+        }
+
+        .game-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            gap: 12px;
+        }
+
+        .game-controls span {
+            color: #9ba8bd;
+            font-size: 14px;
+        }
+
+        button {
+            border: none;
+            padding: 11px 20px;
+            border-radius: 7px;
+            background: #7657ff;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #6243e8;
+        }
+
+        @media (max-width: 600px) {
+            main {
+                margin-top: 20px;
+                padding: 0 10px;
+            }
+
+            .game-info h1 {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <a href="../index.html" class="logo">NEXPLAY</a>
+    <a href="detail.html?id=rune-step" class="back-btn">
+        ← Back to Game
+    </a>
+</header>
+
+<main>
+    <div class="game-info">
+        <h1>Rune Step</h1>
+        <p>2D Platformer | Play directly in your browser</p>
+    </div>
+
+    <div class="game-container">
+
+        <canvas id="unity-canvas"></canvas>
+
+        <div id="loading-screen">
+            <div class="loading-title">RUNE STEP</div>
+
+            <div class="progress-bg">
+                <div id="progress-bar"></div>
+            </div>
+
+            <div id="loading-text">Đang tải game... 0%</div>
+
+            <div id="error-message"></div>
+        </div>
+
+    </div>
+
+    <div class="game-controls">
+        <span>Rune Step - Unity WebGL</span>
+        <button id="fullscreen-btn">⛶ FULLSCREEN</button>
+    </div>
+</main>
+
+<script>
+    // Thay bằng Public Bucket URL của bạn
+    const BUILD_URL =
+        "https://pub-283de0a7d5b74402bc064de5d1a82d9d.r2.dev/games/rune-step/WebGL/Build";
+
+    const canvas = document.getElementById("unity-canvas");
+    const loadingScreen = document.getElementById("loading-screen");
+    const progressBar = document.getElementById("progress-bar");
+    const loadingText = document.getElementById("loading-text");
+    const errorMessage = document.getElementById("error-message");
+
+    let unityInstance = null;
+
+    function showError(message) {
+        errorMessage.style.display = "block";
+        errorMessage.textContent = message;
+        loadingText.textContent = "Không thể tải game.";
+    }
+
+    // Nạp Unity Loader từ Cloudflare R2
+    const loader = document.createElement("script");
+
+    loader.src = BUILD_URL + "/web.loader.js";
+
+    loader.onload = function () {
+
+        const config = {
+            dataUrl: BUILD_URL + "/web.data",
+            frameworkUrl: BUILD_URL + "/web.framework.js",
+            codeUrl: BUILD_URL + "/web.wasm",
+
+            streamingAssetsUrl:
+                BUILD_URL.replace("/Build", "") + "/StreamingAssets",
+
+            companyName: "NEXPLAY",
+            productName: "Rune Step",
+            productVersion: "1.0"
+        };
+
+        createUnityInstance(
+            canvas,
+            config,
+            function (progress) {
+
+                const percent = Math.round(progress * 100);
+
+                progressBar.style.width = percent + "%";
+                loadingText.textContent =
+                    "Đang tải game... " + percent + "%";
+
+            }
+        ).then(function (instance) {
+
+            unityInstance = instance;
+
+            loadingText.textContent = "Đang khởi tạo game...";
+
+            setTimeout(function () {
+                loadingScreen.style.display = "none";
+            }, 500);
+
+        }).catch(function (error) {
+
+            console.error(error);
+            showError("Không thể khởi chạy Rune Step. Vui lòng thử tải lại trang.");
+
+        });
+    };
+
+    loader.onerror = function () {
+        showError("Không tải được Unity Loader. Hãy kiểm tra đường dẫn R2.");
+    };
+
+    document.body.appendChild(loader);
+
+    // Fullscreen
+    document.getElementById("fullscreen-btn")
+        .addEventListener("click", function () {
+
+            if (unityInstance) {
+                unityInstance.SetFullscreen(1);
+            }
+
+        });
+</script>
+
+</body>
+</html>
